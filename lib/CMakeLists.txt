@@ -3,6 +3,7 @@ add_mlir_library(EidolonLib
   Walk.cpp
   Evaluate.cpp
   Refinement.cpp
+  Pairing.cpp
 
   LINK_LIBS PUBLIC
   MLIRArithDialect

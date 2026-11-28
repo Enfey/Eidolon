@@ -8,12 +8,9 @@
 //===----------------------------------------------------------------------===//
 
 #include "eidolon/Lowering.h"
+#include "eidolon/Pairing.h"
 #include "eidolon/Refinement.h"
 #include "eidolon/Walk.h"
-#include "mlir/Dialect/Func/IR/FuncOps.h"
-#include "mlir/Dialect/GPU/IR/GPUDialect.h"
-#include "mlir/Dialect/LLVMIR/LLVMDialect.h"
-#include "mlir/IR/BuiltinAttributes.h"
 #include "mlir/IR/BuiltinOps.h"
 #include "mlir/IR/Diagnostics.h"
 #include "mlir/IR/MLIRContext.h"
@@ -92,39 +89,22 @@ static LogicalResult eidolonExec(MLIRContext &context) {
     return success();
   }
 
-  // Pair each func.func in the source with the llvm.func it was lowered to and
-  // walk both
+  // Pair each function in the source with the function it was lowered to, and
+  // check refinement for each pair
+  FailureOr<SmallVector<eidolon::FunctionPair>> pairs =
+      eidolon::pairFunctions(*source, *target);
+  if (failed(pairs))
+    return failure();
   eidolon::RefinementConfig config;
   config.solverTimeoutMs = solverTimeout;
-  unsigned pairsWalked = 0;
   bool allRefine = true;
-  for (gpu::GPUModuleOp sourceGpuModule : source->getOps<gpu::GPUModuleOp>()) {
-    for (func::FuncOp sourceFunction : sourceGpuModule.getOps<func::FuncOp>()) {
-      // Construct hierarchical symbol name for the `FuncOp`, e.g.,
-      // @test_module_4::@gpu_shuffle
-      auto fullName =
-          SymbolRefAttr::get(sourceGpuModule.getSymNameAttr(),
-                             {FlatSymbolRefAttr::get(sourceFunction)});
-      auto targetFunction = target->lookupSymbol<LLVM::LLVMFuncOp>(
-          fullName); // `sym_name` is retained
-      if (!targetFunction) {
-        return emitError(sourceFunction.getLoc())
-               << "no llvm.func named " << fullName << " after lowering";
-      }
-      ++pairsWalked;
-      FailureOr<bool> passes =
-          processPair(sourceFunction, targetFunction, config);
-      if (failed(passes))
-        return failure();
-      if (!*passes)
-        allRefine = false;
-    }
+  for (eidolon::FunctionPair pair : *pairs) {
+    FailureOr<bool> passes = processPair(pair.source, pair.target, config);
+    if (failed(passes))
+      return failure();
+    if (!*passes)
+      allRefine = false;
   }
-
-  // An input with nothing to compare must not pass silently
-  if (pairsWalked == 0)
-    return emitError(source->getLoc(),
-                     "nothing to check: no func.func inside a gpu.module");
   return success(allRefine);
 }
 
