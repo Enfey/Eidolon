@@ -1,0 +1,3 @@
+gpu.module @kernels {
+  // Empty
+}

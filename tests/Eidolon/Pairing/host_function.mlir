@@ -1,7 +1,7 @@
 // RUN: eidolon %s 2>&1 | FileCheck %s
 
 // This file will be extended to denote a realistic host function and 
-// correspondin GPU kernel once the appropriate support for gpu.return  implemented.
+// correspondin GPU kernel once the appropriate support for gpu.return implemented.
 
 // CHECK: remark: function @host is not lowered in the target, so it is not checked
 func.func @host(%x: f32) -> f32 {

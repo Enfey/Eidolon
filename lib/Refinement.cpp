@@ -69,12 +69,37 @@ evaluateBoth(FunctionOpInterface source, FunctionOpInterface target,
       evaluateFunction(target, activeLanes, arguments, context);
   if (failed(targetEvaluation))
     return failure();
-  // This, generally, will incorrectly indicate the lowering does not refine the
-  // source merely where the representation of the return values changes.
-  if (sourceEvaluation->results.size() != source.getNumResults() ||
-      targetEvaluation->results.size() != source.getNumResults())
-    return emitError(target.getLoc(),
-                     "returns a different number of values from its source");
+  // Occurs where the passed source has struct return types
+  if (sourceEvaluation->results.size() != source.getNumResults())
+    return emitError(source.getLoc(), "does not return one scalar per "
+                                      "result (not yet supported)");
+  // A struct of one field is one scalar; as such the above check does not
+  // account for this so determine directly
+  for (Type type : source.getResultTypes())
+    if (!type.isIntOrFloat())
+      return emitError(source.getLoc())
+             << "returns " << type << " (not yet supported)";
+  // Occurs only where the target returns a different number of scalars to the
+  // source
+  if (targetEvaluation->results.size() != sourceEvaluation->results.size())
+    return emitError(target->getLoc())
+           << "returns " << targetEvaluation->results.size()
+           << " scalars, yet the source returns "
+           << sourceEvaluation->results.size() << " scalars";
+  // Identify lack of congruence between result bit widths (bit widths are
+  // uniform across lanes thus we don't need to vary `lane`)
+  unsigned lane = activeLanes.find_first();
+  for (unsigned idx = 0; idx < source.getNumResults(); ++idx) {
+    unsigned sourceWidth =
+        sourceEvaluation->results[idx][lane]->bits.get_sort().bv_size();
+    unsigned targetWidth =
+        targetEvaluation->results[idx][lane]->bits.get_sort().bv_size();
+    if (targetWidth != sourceWidth)
+      return emitError(target.getLoc())
+             << "returns result " << idx << " as " << targetWidth
+             << " bits, yet the source returns it as " << sourceWidth
+             << " bits";
+  }
   return std::make_pair(*sourceEvaluation, *targetEvaluation);
 }
 

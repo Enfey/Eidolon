@@ -42,6 +42,12 @@ static cl::opt<unsigned>
                            "particular condition (infinite by default)."),
                   cl::value_desc("milliseconds"), cl::init(0));
 
+static cl::opt<std::string>
+    targetFilename("target",
+                   cl::desc("Checks this file as the target as opposed to "
+                            "lowering the supplied input"),
+                   cl::value_desc("file"));
+
 /// Prints `source` and `target` labels and then checks that `target` refines
 /// source according to `eidlon::checkRefinement`. If --print-walk was passed
 /// then the pseudocode is sent to `outs()`. Returns whether the pair 'passes'
@@ -76,14 +82,18 @@ static LogicalResult eidolonExec(MLIRContext &context) {
   if (!source)
     return failure();
 
-  // The lowering pass will rewrite the module, thus we must instantiate a clone
-  // to have the module to compare against
-  OwningOpRef<ModuleOp> target = source->clone();
-  if (failed(eidolon::lowerToNVVM(*target)))
-    return failure();
+  OwningOpRef<ModuleOp> target;
+  if (!targetFilename.empty()) {
+    target = parseSourceFile<ModuleOp>(targetFilename, &context);
+    if (!target)
+      return failure();
+  } else {
+    target = source->clone();
+    if (failed(eidolon::lowerToNVVM(*target)))
+      return failure();
+  }
 
   if (printLowered) {
-    // -> is overloaded to yield the underlying op (and the print method)
     target->print(outs());
     outs() << "\n";
     return success();
