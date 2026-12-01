@@ -10,7 +10,6 @@
 #include "eidolon/Lowering.h"
 #include "eidolon/Pairing.h"
 #include "eidolon/Refinement.h"
-#include "eidolon/Walk.h"
 #include "mlir/IR/BuiltinOps.h"
 #include "mlir/IR/Diagnostics.h"
 #include "mlir/IR/MLIRContext.h"
@@ -30,11 +29,7 @@ static cl::opt<std::string>
                 cl::desc("<input file>"), cl::Required);
 
 static cl::opt<bool> printLowered("print-lowered",
-                                  cl::desc("Prints the lowered module instead of walking it"));
-
-static cl::opt<bool>
-    printWalk("print-walk", cl::desc("Prints source and target function pairs "
-                                     "as pseudocode and does not validate"));
+                                  cl::desc("Prints the lowered input module"));
 
 static cl::opt<unsigned>
     solverTimeout("solver-timeout",
@@ -49,23 +44,12 @@ static cl::opt<std::string>
                    cl::value_desc("file"));
 
 /// Prints `source` and `target` labels and then checks that `target` refines
-/// source according to `eidlon::checkRefinement`. If --print-walk was passed
-/// then the pseudocode is sent to `outs()`. Returns whether the pair 'passes'
-/// i.e., the `target` refines the `source` and whether the walk failed or
-/// succeeded should the flag be passed.
+/// source according to `eidlon::checkRefinement`. Returns whether the pair
+/// 'passes' i.e., the `target` refines the `source`.
 static FailureOr<bool> processPair(FunctionOpInterface source,
                                    FunctionOpInterface target,
                                    const eidolon::RefinementConfig &config) {
   outs() << "@" << source.getName() << "\n";
-  if (printWalk) {
-    outs() << "  source\n";
-    if (failed(eidolon::walkFunction(source, outs())))
-      return failure();
-    outs() << "  target\n";
-    if (failed(eidolon::walkFunction(target, outs())))
-      return failure();
-    return true;
-  }
   FailureOr<eidolon::Verdict> verdict =
       eidolon::checkRefinement(source, target, config, outs());
   if (failed(verdict))
