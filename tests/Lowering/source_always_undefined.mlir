@@ -1,9 +1,7 @@
 // RUN: not eidolon %s | FileCheck %s
 
 gpu.module @shuffles {
-  // For lane `k`, if `k` + `%offset` exceeds `%width`, the value is poison and valid is `false`.
-  // There will be no remaining input to check refinement over, as `k + %offset` always exceeds `width`.
-
+  // `%offset` always exceeds `width` thus holding for every input, so the source is always undefined.
   // CHECK-LABEL: @shuffle_down_32_o_23_w_v_arg
   // CHECK-NEXT:  on lanes 0-22: the source has undefined behaviour on every input, so there is nothing to check
   func.func @shuffle_down_32_o_23_w_v_arg(%x: f32) -> f32 {

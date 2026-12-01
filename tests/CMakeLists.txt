@@ -5,8 +5,8 @@ find_program(EIDOLON_FILECHECK FileCheck REQUIRED) # Tests find FileCheck via PA
 
 add_custom_target(eidolon-tests
   COMMAND ${EIDOLON_LIT} -v ${CMAKE_CURRENT_SOURCE_DIR}
-          --param build_dir=$<TARGET_FILE_DIR:eidolon>   # Pass through to lit.cfg.py - build/tests
-          --param tests_dir=${CMAKE_CURRENT_BINARY_DIR}  # Pass through to lit.cfg.py - build/bin
+          --param build_dir=$<TARGET_FILE_DIR:eidolon>   # Pass through to lit.cfg - build/bin
+          --param tests_dir=${CMAKE_CURRENT_BINARY_DIR}  # Pass through to lit.cfg - build/tests
   DEPENDS eidolon
   USES_TERMINAL
   COMMENT "Running Eidolon tests..."
