@@ -7,6 +7,18 @@
 gpu.module @shuffles {
   // MLIR's actual lowering via `convert-gpu-to-nvvm`, with 32 - width set as mask_and_clamp 
   // in nvvm.shfl.sync. The target is validated in hardware_validation/shfl_up_operands.
+
+  // The reason for this is as follows:
+  // Result `1` = `%predu` of `@gpu_shuffle`. The source mandates that lane
+  // `k` - `o` is in [0-22]. `o` = `4` thus this holds for lanes `4-22`.
+  // However, the target semantics for nvvm.shfl.sync up as declared in the
+  // PTX manual mandate that the `valid` result is true iff `k - o` >= `clamp`
+  // where `clamp = warpSize - width`. For lanes `4-12`, the lane id - `o` does 
+  // not exceed `clamp`, and thus reads are invalid.  As such, the result for
+  // these values differs across these lanes, and so the target does not refine
+  // the source. I can only assume that the lowering to the clamp in in-tree
+  // MLIR is incorrect. This explanation is copied from a deprecated test with
+  // minor adjustments.
   // CHECK-LABEL: @shuffle_up_w_23_o_4_v_arg
   // CHECK-NEXT:  on lanes 0-22: the target does not refine the source
   // CHECK-NEXT:  result 0 (f32) can differ on lanes 4-12

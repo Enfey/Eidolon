@@ -15,7 +15,7 @@ gpu.module @ballots {
   // MASK-LABEL: @ballot_i32
   // MASK-NEXT:  on lanes 0-31: the target does not refine the source
   // MASK-NEXT:  the target can have undefined behaviour: a lane outside the member mask runs nvvm.vote.sync
-  // MASK-NEXT:  at {{.*}}ballot_small_mask.mlir:6:12
+  // MASK-NEXT:  at {{.*}}ballot_small_mask.mlir:5:10
   // MASK-NEXT:  example:
   // MASK-NEXT:  argument 0 (i1) {{.*}}
   // MASK-NEXT:  result 0 (i32) can differ on lanes 0-31

@@ -9,8 +9,8 @@ module {
       %5 = llvm.sub %4, %1 : i32
       %6 = llvm.lshr %3, %5 : i32
       %7 = llvm.sub %1, %2 : i32
-      %wide = llvm.mlir.constant(16777215 : i32) : i32 // Lanes 0-23
-      %8 = nvvm.shfl.sync down %wide, %arg0, %0, %7 {return_value_and_is_valid} : f32 -> !llvm.struct<(f32, i1)>
+      %wmask = llvm.mlir.constant(16777215 : i32) : i32 // Lanes 0-23
+      %8 = nvvm.shfl.sync down %wmask, %arg0, %0, %7 {return_value_and_is_valid} : f32 -> !llvm.struct<(f32, i1)>
       %9 = llvm.extractvalue %8[0] : !llvm.struct<(f32, i1)>
       %10 = llvm.extractvalue %8[1] : !llvm.struct<(f32, i1)>
       %11 = llvm.mlir.poison : !llvm.struct<(f32, i1)>

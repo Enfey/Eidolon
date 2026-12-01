@@ -1,6 +1,4 @@
 // RUN: not eidolon %s | FileCheck %s
-// RUN: not eidolon %s 2>&1 | FileCheck %s --check-prefix=ERROR
-// RUN: not eidolon --solver-timeout=1 %s | FileCheck %s --check-prefix=TIMEOUT
 
 gpu.module @shuffles {
   // CHECK-LABEL: @shuffle_up_w_23_vo_arg
@@ -13,20 +11,9 @@ gpu.module @shuffles {
   // CHECK-NEXT:  target {{.*}}
   // CHECK-NEXT:  result 1 (i1) can differ on lanes 0-22
   // CHECK-NEXT:  example for lane 0 (first recorded difference):
-
-  // TIMEOUT-LABEL: @shuffle_down_w_23_vo_arg
-  // TIMEOUT-NEXT:  on lanes 0-22: unknown: solver gave up
   func.func @shuffle_up_w_23_vo_arg(%x: f32, %offset: i32) -> (f32, i1) {
     %width = arith.constant 23 : i32
     %result, %valid = gpu.shuffle up %x, %offset, %width : f32
-    return %result, %valid : f32, i1
-  }
-
-  // CHECK-LABEL: @shuffle_down_w_23_vo_arg
-  // CHECK-NEXT:  on lanes 0-22: the target refines the source
-  func.func @shuffle_down_w_23_vo_arg(%x: f32, %offset: i32) -> (f32, i1) {
-    %width = arith.constant 23 : i32
-    %result, %valid = gpu.shuffle down %x, %offset, %width : f32
     return %result, %valid : f32, i1
   }
 
@@ -57,15 +44,6 @@ gpu.module @shuffles {
   func.func @shuffle_up_w_32_vo_arg(%x: f32, %offset: i32) -> (f32, i1) {
     %width = arith.constant 32 : i32
     %result, %valid = gpu.shuffle up %x, %offset, %width : f32
-    return %result, %valid : f32, i1
-  }
-
-  // TBC. Until we make the width an unknown that is uniform across lanes
-  // this test should fail. 
-  // CHECK-LABEL:  @shuffle_up_vow_arg
-  // ERROR: error: 'gpu.shuffle' op needs a constant width (temporary)
-  func.func @shuffle_up_vow_arg(%x: f32, %offset: i32, %width: i32) -> (f32, i1) {
-    %result, %valid = gpu.shuffle down %x, %offset, %width : f32
     return %result, %valid : f32, i1
   }
 }

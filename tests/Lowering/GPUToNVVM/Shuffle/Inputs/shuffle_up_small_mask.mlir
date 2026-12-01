@@ -9,8 +9,8 @@ module {
       %5 = llvm.sub %4, %1 : i32
       %6 = llvm.lshr %3, %5 : i32
       %zero = llvm.mlir.constant(0 : i32) : i32    // Clamp of zero much like shuffle_up_zero
-      %small = llvm.mlir.constant(255 : i32) : i32 // Restrict shuffle to first 8 lanes
-      %7 = nvvm.shfl.sync up %small, %arg0, %0, %zero {return_value_and_is_valid} : f32 -> !llvm.struct<(f32, i1)>
+      %smask = llvm.mlir.constant(255 : i32) : i32 // Restrict shuffle to first 8 lanes
+      %7 = nvvm.shfl.sync up %smask, %arg0, %0, %zero {return_value_and_is_valid} : f32 -> !llvm.struct<(f32, i1)>
       %8 = llvm.extractvalue %7[0] : !llvm.struct<(f32, i1)>
       %9 = llvm.extractvalue %7[1] : !llvm.struct<(f32, i1)>
       %10 = llvm.mlir.poison : !llvm.struct<(f32, i1)>
