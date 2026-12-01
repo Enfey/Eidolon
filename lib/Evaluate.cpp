@@ -225,7 +225,7 @@ LogicalResult FunctionEvaluator::defineConstant(Operation *op,
 
 LogicalResult FunctionEvaluator::evaluateOp(Operation *op) {
   return TypeSwitch<Operation *, LogicalResult>(op)
-      // Source ops: TODO // gpu::BallotOp, gpu::SubgroupReduceOp,
+      // Source ops: TODO gpu::SubgroupReduceOp,
       // gpu::SubgroupBroadcastOp...
       .Case<arith::ConstantOp>([&](arith::ConstantOp constant) {
         return defineConstant(constant, constant.getValue());
@@ -274,6 +274,28 @@ LogicalResult FunctionEvaluator::evaluateOp(Operation *op) {
         define(shuffle.getValid(), {valid});
         return success();
       })
+      .Case<gpu::BallotOp>([&](gpu::BallotOp ballot) -> LogicalResult {
+        unsigned bitWidth = ballot.getType().getWidth();
+        if (bitWidth < warpSize() || bitWidth > 64)
+          return ballot->emitOpError() << "with a result narrower than the "
+                                          "warp size or wider than 64 bits is " // Pending refactor to `APInt`
+                                          "not yet supported";
+        WarpValue predicate = scalarOf(ballot.getPredicate());
+        // Bit `k` of the result is the predicate of lane `k`. Lanes that do not
+        // run the ballot yield 0 - this is not a fact of the gpu dialect, and
+        // is left. The result is poison if any predicate is indeed poison (also
+        // inferred).
+        z3::expr bits = context.bv_val(0, bitWidth);
+        z3::expr poison = context.bool_val(false);
+        for (unsigned lane : activeLanes.set_bits()) {
+          z3::expr bit = z3::zext(predicate[lane]->bits, bitWidth - 1);
+          bits = bits | z3::shl(bit, lane); // bitmask pos = lane id
+          poison = poison || predicate[lane]->poison;
+        }
+        // The resultant bitmask is uniform across the participating lanes
+        define(ballot.getResult(), {uniform(LaneValue{bits, poison})});
+        return success();
+      })
       // Target ops.
       .Case<LLVM::ConstantOp>([&](LLVM::ConstantOp constant) {
         return defineConstant(constant, constant.getValue());
@@ -294,6 +316,17 @@ LogicalResult FunctionEvaluator::evaluateOp(Operation *op) {
           // Shifting by operand >= `bitWidth` yields a mask that is poison
           return LaneValue{z3::lshr(bits[0], bits[1]),
                            z3::uge(bits[1], bitWidth)};
+        });
+        return success();
+      })
+      .Case<LLVM::ZExtOp>([&](LLVM::ZExtOp zext) -> LogicalResult {
+        if (zext.getNonNeg())
+          return zext->emitOpError("nneg flag is not supported");
+        unsigned bitWidth = zext.getType().getIntOrFloatBitWidth();
+        applyLaneOp(zext, [&](ArrayRef<z3::expr> bits) {
+          // Worst variable name i've ever come up with
+          unsigned tbz = bitWidth - bits[0].get_sort().bv_size();
+          return LaneValue{z3::zext(bits[0], tbz), context.bool_val(false)};
         });
         return success();
       })
@@ -394,6 +427,50 @@ LogicalResult FunctionEvaluator::evaluateOp(Operation *op) {
           define(shuffle.getResult(), {result, valid});
         else
           define(shuffle.getResult(), {result});
+        return success();
+      })
+      .Case<NVVM::VoteSyncOp>([&](NVVM::VoteSyncOp vote) -> LogicalResult {
+        if (vote.getKind() != NVVM::VoteSyncKind::ballot)
+          return vote->emitOpError(
+              "kind other than ballot is not supported");
+        if (warpSize() != 32)
+          return vote->emitOpError("only a warp size of 32 is valid");
+        WarpValue mask = scalarOf(vote.getMask());
+        WarpValue predicate = scalarOf(vote.getPred());
+        // Lanes that do not run the vote, with bit `i` set for lane `k`
+        uint32_t inactiveBits = 0;
+        for (unsigned lane = 0; lane < 32; lane++)
+          if (!activeLanes.test(lane))
+            inactiveBits |= uint32_t(1) << lane;
+        WarpValue result(warpSize());
+        for (unsigned lane : activeLanes.set_bits()) {
+          /// This follows the vote.sync semantics defined in the PTX manual.
+          /// Source:
+          /// https://docs.nvidia.com/cuda/parallel-thread-execution/#parallel-synchronization-and-communication-instructions-vote-sync
+          z3::expr laneMask = mask[lane]->bits; // Always uniform, so could restructure
+          addUndefinedBehaviour(
+              "a lane outside the member mask runs nvvm.vote.sync",
+              vote->getLoc(), laneMask.extract(lane, lane) == 0);
+          if (inactiveBits != 0)
+            addUndefinedBehaviour("the member mask of nvvm.vote.sync names an "
+                                  "executing thread that does not run the vote",
+                vote->getLoc(),
+                (laneMask & context.bv_val(inactiveBits, 32)) != 0);
+          z3::expr bits = context.bv_val(0, 32);
+          z3::expr poison = mask[lane]->poison;
+          for (unsigned otherLane : activeLanes.set_bits()) {
+            z3::expr inMask = laneMask.extract(otherLane, otherLane) == 1;
+            z3::expr bit = z3::shl(z3::zext(predicate[otherLane]->bits, 31), otherLane);
+            bits = bits | z3::ite(inMask, bit, context.bv_val(0, 32));
+            poison = poison || (inMask && predicate[otherLane]->poison);
+          }
+          result[lane] = LaneValue{bits, poison};
+        }
+        define(vote.getRes(),
+               {result}); // This is uniform, the above code is ephemeral and as
+                          // such I am currently not willing to change the
+                          // semantics to better reflect the uniform nature of result
+                          // (and the mask).
         return success();
       })
       .Case<LLVM::ExtractValueOp>(
