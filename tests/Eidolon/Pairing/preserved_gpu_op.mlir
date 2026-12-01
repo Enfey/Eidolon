@@ -4,9 +4,9 @@
 // but it still contains the source's gpu.shuffle, thus it is not a lowered
 // representation
 
-// CHECK: remark: function @kernels::@shuffle_xor is not lowered in the target, so it is not checked
+// CHECK: remark: function @shuffles::@shuffle_xor is not lowered in the target, so it is not checked
 // CHECK: error: nothing to check: the target lowers no function of the source
-gpu.module @kernels {
+gpu.module @shuffles {
   func.func @shuffle_xor(%x: f32) -> f32 {
     %offset = arith.constant 1 : i32
     %width = arith.constant 32 : i32

@@ -1,3 +1,3 @@
-gpu.module @kernels {
+gpu.module @shuffles {
   // Empty
 }
