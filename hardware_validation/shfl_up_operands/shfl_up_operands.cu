@@ -9,7 +9,7 @@
 #include <cstdint>
 #include <cstdio>
 
-constexpr int WIDTH = 23;
+constexpr uint32_t WIDTH  = 23;
 constexpr uint32_t OFFSET = 4;
 
 /// Executes `shfl.sync.up` (PTX) on the first `Width` lanes of one warp, with each lane 
@@ -17,7 +17,7 @@ constexpr uint32_t OFFSET = 4;
 /// along with the valid flag, directly representing the lowerered gpu.shuffle.
 __global__ void shuffleUp(uint32_t maskAndClamp, uint32_t *received,
                           uint32_t *valid) {
-  int lane = threadIdx.x;
+  uint32_t lane = threadIdx.x;
   if (lane >= WIDTH)
     return;
   uint32_t memberMask = (1u << WIDTH) - 1; // lanes 0-22 (0x7FFFFF)
@@ -49,13 +49,13 @@ static void check(const char *name, uint32_t maskAndClamp) {
   printf("%-4s mask_and_clamp=%u, wrong lanes:", name, maskAndClamp);
   int wrong = 0;
   // Technically isn't a source semantic but reading k outside WIDTH is UB
-  for (int k = 0; k < WIDTH; ++k) {
+  for (uint32_t k = 0; k < WIDTH; ++k) {
     // Determine congruency between semantics
-    bool canRead = k - (int)OFFSET >= 0;
+    bool canRead = k >= OFFSET;
     bool ok = canRead ? received[k] == 100u + k - OFFSET && valid[k] == 1
                          : valid[k] == 0;
     if (!ok) {
-      printf(" %d", k);
+      printf(" %u", k);
       ++wrong;
     }
   }
