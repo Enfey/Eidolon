@@ -155,8 +155,8 @@ z3::expr FunctionEvaluator::undefined(unsigned bitWidth) {
 
 LaneValue FunctionEvaluator::readLane(const WarpValue &value,
                                       const z3::expr &lane) {
-  LaneValue result{undefined(bitWidthOf(value)),
-                   context.bool_val(false)}; // Default
+  LaneValue result{context.bv_val(0, bitWidthOf(value)),
+                   context.bool_val(true)}; // Default
   for (unsigned candidate : activeLanes.set_bits()) {
     z3::expr isSourceLane =
         lane ==
@@ -337,7 +337,6 @@ LogicalResult FunctionEvaluator::evaluateOp(Operation *op) {
         WarpValue shuffled = scalarOf(shuffle.getVal());
         WarpValue offset = scalarOf(shuffle.getOffset());
         WarpValue clamp = scalarOf(shuffle.getMaskAndClamp());
-        unsigned bitWidth = bitWidthOf(shuffled);
         // Lanes that do not run the shuffle, 1 bit per lane at bit `i` for lane
         // `k`
         uint32_t inactiveBits = 0;
@@ -417,8 +416,7 @@ LogicalResult FunctionEvaluator::evaluateOp(Operation *op) {
           z3::expr operandPoison =
               mask[lane]->poison || offset[lane]->poison || clamp[lane]->poison;
           result[lane] =
-              LaneValue{z3::ite(inMask, read.bits, undefined(bitWidth)),
-                        (inMask && read.poison) || operandPoison};
+              LaneValue{read.bits, !inMask || read.poison || operandPoison};
           valid[lane] = LaneValue{
               z3::ite(inRange, context.bv_val(1, 1), context.bv_val(0, 1)),
               operandPoison};
