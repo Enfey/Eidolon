@@ -2,7 +2,7 @@ Eidolon is a C++ tool built on top of MLIR/LLVM that is capable of verifying ins
 
 Eidolon is desirable when you must ensure that an instance of lowered MLIR refines the semantics of the source it was lowered from. Given an MLIR input, it lowers a copy with MLIR's own pass and verifies that the lowering refines the source.
 
-As a proof of concept, Eidolon aims to support the warp-collective operations in the gpu dialect, and their lowerings to NVVM and ROCDL There is currently support for gpu.shuffle and gpu.ballot's lowerings to the NVVM dialect.
+As a proof of concept, Eidolon aims to support the warp-collective operations in the gpu dialect, and their lowerings to NVVM and ROCDL. There is currently support for gpu.shuffle and gpu.ballot's lowerings to the NVVM dialect.
 
 The aim is to ensure the tool is extensible, at first within the gpu dialect, and ideally to other dialects in MLIR, such as shard.
 
